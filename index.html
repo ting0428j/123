@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星光公主魔法拼圖 - 直式注音測驗</title>
+    <!-- 引入 Tailwind CSS 與 Google 浪漫字型 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@400;500;700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Kiwi Maru', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #fdf4ff 0%, #fae8ff 40%, #f3e8ff 100%);
+            user-select: none;
+            -webkit-user-select: none;
+            min-height: 100vh;
+        }
+        /* 魔法星光背景動畫 */
+        .bg-stars {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: radial-gradient(circle, #fbcfe8 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.3;
+            z-index: -1;
+        }
+        /* 皇家魔法光束閃爍 */
+        @keyframes sparkle {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 5px #FFD700); }
+            50% { transform: scale(1.05); filter: drop-shadow(0 0 20px #FFD700) brightness(1.2); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        .sparkle-effect {
+            animation: sparkle 0.6s ease-in-out;
+        }
+        .error-shake {
+            animation: shake 0.3s ease-in-out;
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+        }
+        .puzzle-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            aspect-ratio: 2 / 1;
+            width: 100%;
+            max-width: 600px;
+            background-color: rgba(255, 255, 255, 0.6);
+            border: 6px solid #e879f9;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(216, 180, 226, 0.5);
+            position: relative;
+        }
+        .puzzle-grid::after {
+            content: "✨ 魔法畫框 ✨";
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: #d8b4e2;
+            font-size: 1.5rem;
+            font-weight: bold;
+            z-index: 0;
+        }
+        .puzzle-piece {
+            width: 100%;
+            height: 100%;
+            background-size: 500% 200%; /* 5 cols, 2 rows */
+            opacity: 0;
+            transform: scale(0.5) rotate(-10deg);
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            z-index: 10;
+        }
+        .piece-visible {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+        }
+        /* 直式注音格子設計 */
+        .zhuyin-slot {
+            width: 55px;
+            height: 55px;
+            border: 3px dashed #cbd5e1;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: #64748b;
+            background: rgba(255, 255, 255, 0.7);
+            transition: all 0.2s;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .zhuyin-slot.active {
+            border-color: #d946ef;
+            border-style: solid;
+            background-color: rgba(253, 232, 255, 0.9);
+            box-shadow: 0 0 15px rgba(217, 70, 239, 0.4);
+            transform: scale(1.05);
+            color: #c026d3;
+        }
+        .zhuyin-slot.filled {
+            border-color: #10b981;
+            border-style: solid;
+            color: #10b981;
+            background: white;
+            box-shadow: 0 2px 5px rgba(16, 185, 129, 0.2);
+        }
+        .kb-key {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 8px 2px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #475569;
+            box-shadow: 0 3px 0 #cbd5e1;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .kb-key:active {
+            transform: translateY(3px);
+            box-shadow: 0 0 0 #cbd5e1;
+            background: #f8fafc;
+        }
+        .kb-key.tone {
+            color: #ec4899;
+            background: #fdf2f8;
+            border-color: #fbcfe8;
+            box-shadow: 0 3px 0 #f9a8d4;
+        }
+    </style>
+</head>
+<body class="text-gray-800 pb-10">
+    <div class="bg-stars"></div>
+
+    <div id="app" class="max-w-6xl mx-auto px-4 pt-6 relative z-10">
+        
+        <!-- ================= 首頁選單 ================= -->
+        <div id="menu-screen" class="flex flex-col items-center animate-fade-in">
+            <h1 class="text-4xl md:text-5xl font-black text-fuchsia-600 mb-3 text-center drop-shadow-md">
+                <i class="fa-solid fa-crown text-yellow-400"></i> 星光公主魔法拼圖
+            </h1>
+            <p class="text-lg text-fuchsia-500 mb-8 font-bold bg-white/60 px-6 py-2 rounded-full shadow-sm">
+                二下生字注音測驗 ✦ 答對立即解鎖專屬畫作
+            </p>
+            
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 w-full max-w-4xl mb-6">
+                <!-- 動態生成 1-12 課按鈕 -->
+            </div>
+
+            <!-- 全冊大測驗按鈕 -->
+            <div class="w-full max-w-4xl px-2">
+                <button onclick="loadLesson('all')" class="w-full bg-gradient-to-r from-fuchsia-500 via-purple-500 to-pink-500 hover:from-fuchsia-600 hover:via-purple-600 hover:to-pink-600 text-white font-black py-5 px-6 rounded-2xl shadow-lg transform hover:-translate-y-1 transition-all text-2xl flex items-center justify-center gap-3 border-4 border-white">
+                    <i class="fa-solid fa-gem text-cyan-200 animate-pulse"></i> 全冊總複習大挑戰 <i class="fa-solid fa-gem text-cyan-200 animate-pulse"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 遊戲畫面 ================= -->
+        <div id="game-screen" class="hidden flex flex-col items-center">
+            
+            <!-- 頂部資訊列 -->
+            <div class="w-full max-w-5xl flex justify-between items-center mb-6 bg-white/80 p-3 md:p-4 rounded-3xl shadow-sm backdrop-blur-md border-2 border-fuchsia-100">
+                <button onclick="backToMenu()" class="text-fuchsia-600 hover:text-fuchsia-800 font-bold px-4 py-2 rounded-full bg-fuchsia-100 hover:bg-fuchsia-200 transition flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-left"></i> <span class="hidden md:inline">返回目錄</span>
+                </button>
+                <h2 id="lesson-title" class="text-xl md:text-2xl font-black text-fuchsia-700">第一課</h2>
+                <div class="text-md md:text-lg font-bold text-white bg-gradient-to-r from-pink-400 to-purple-400 px-5 py-2 rounded-full shadow-inner">
+                    拼圖進度：<span id="puzzle-progress-text" class="text-yellow-200">0 / 10</span>
+                </div>
+            </div>
+
+            <!-- 主遊戲區：左右排版 -->
+            <div class="flex flex-col lg:flex-row gap-8 w-full max-w-5xl items-center lg:items-start">
+                
+                <!-- 左側：公主魔法拼圖區域 -->
+                <div class="w-full lg:w-1/2 flex flex-col items-center">
+                    <div id="puzzle-container" class="puzzle-grid">
+                        <!-- 動態生成 10 片拼圖 -->
+                    </div>
+                    <p class="mt-4 text-sm font-bold text-fuchsia-500 bg-white/60 px-4 py-1 rounded-full"><i class="fa-solid fa-magic text-yellow-500"></i> 成功打字即可召喚魔法碎片</p>
+                </div>
+
+                <!-- 右側：直式注音測驗區域 -->
+                <div class="w-full lg:w-1/2 flex flex-col items-center bg-white/80 p-6 rounded-3xl shadow-xl backdrop-blur-md border-4 border-white relative">
+                    
+                    <button onclick="showHint()" class="absolute right-4 top-4 text-sm bg-yellow-100 text-yellow-700 px-4 py-2 rounded-full hover:bg-yellow-200 transition font-bold shadow-sm flex items-center gap-1">
+                        <i class="fa-solid fa-lightbulb"></i> 提示
+                    </button>
+                    
+                    <p class="text-fuchsia-500 font-black mb-4 text-lg">請拼出這個生字的注音：</p>
+                    
+                    <!-- 【核心修改】：直式排版 (左國字、右注音直行) -->
+                    <div class="flex items-center justify-center gap-6 md:gap-10 bg-fuchsia-50/50 p-8 rounded-3xl border-2 border-fuchsia-100 mb-8 w-full">
+                        
+                        <!-- 左側大國字 -->
+                        <h1 id="target-word" class="text-[100px] md:text-[120px] font-black text-gray-800 drop-shadow-lg leading-none">朵</h1>
+                        
+                        <!-- 右側直式注音格子 -->
+                        <div id="zhuyin-slots" class="flex flex-col gap-2 items-center justify-center min-w-[60px]">
+                            <!-- 動態生成直式注音格子 -->
+                        </div>
+
+                    </div>
+
+                    <!-- 虛擬注音鍵盤 -->
+                    <div id="virtual-keyboard" class="w-full flex flex-col gap-2">
+                        <div class="flex justify-center gap-1"><button class="kb-key w-1/8" onclick="handleKeyClick('ㄅ')">ㄅ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄆ')">ㄆ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄇ')">ㄇ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄈ')">ㄈ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄉ')">ㄉ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄊ')">ㄊ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄋ')">ㄋ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄌ')">ㄌ</button></div>
+                        <div class="flex justify-center gap-1"><button class="kb-key w-1/8" onclick="handleKeyClick('ㄍ')">ㄍ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄎ')">ㄎ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄏ')">ㄏ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄐ')">ㄐ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄑ')">ㄑ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄒ')">ㄒ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄓ')">ㄓ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄔ')">ㄔ</button></div>
+                        <div class="flex justify-center gap-1"><button class="kb-key w-1/9" onclick="handleKeyClick('ㄕ')">ㄕ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄖ')">ㄖ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄗ')">ㄗ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄘ')">ㄘ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄙ')">ㄙ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄧ')">ㄧ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄨ')">ㄨ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄩ')">ㄩ</button></div>
+                        <div class="flex justify-center gap-1"><button class="kb-key w-1/8" onclick="handleKeyClick('ㄚ')">ㄚ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄛ')">ㄛ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄜ')">ㄜ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄝ')">ㄝ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄞ')">ㄞ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄟ')">ㄟ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄠ')">ㄠ</button><button class="kb-key w-1/8" onclick="handleKeyClick('ㄡ')">ㄡ</button></div>
+                        <div class="flex justify-center gap-1"><button class="kb-key w-1/9" onclick="handleKeyClick('ㄢ')">ㄢ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄣ')">ㄣ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄤ')">ㄤ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄥ')">ㄥ</button><button class="kb-key w-1/9" onclick="handleKeyClick('ㄦ')">ㄦ</button><button class="kb-key kb-key tone w-1/9" onclick="handleKeyClick('ˉ')">ˉ(一聲)</button><button class="kb-key kb-key tone w-1/9" onclick="handleKeyClick('ˊ')">ˊ</button><button class="kb-key kb-key tone w-1/9" onclick="handleKeyClick('ˇ')">ˇ</button><button class="kb-key kb-key tone w-1/9" onclick="handleKeyClick('ˋ')">ˋ</button><button class="kb-key kb-key tone w-1/9" onclick="handleKeyClick('˙')">˙</button></div>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mt-4 bg-gray-50 px-3 py-1 rounded-full"><i class="fa-regular fa-keyboard"></i> 支援電腦實體鍵盤直接打字！記得一聲要按「空白鍵」哦。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 通關結算彈窗 ================= -->
+        <div id="completion-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-gradient-to-b from-white to-pink-50 rounded-[2rem] p-8 max-w-2xl w-full text-center shadow-2xl transform transition-all border-8 border-pink-300 relative overflow-hidden">
+                
+                <!-- 裝飾 -->
+                <div class="absolute -top-10 -left-10 text-8xl opacity-20">✨</div>
+                <div class="absolute -bottom-10 -right-10 text-8xl opacity-20">👑</div>
+
+                <h2 class="text-3xl font-black text-fuchsia-600 mb-2 drop-shadow-sm">🎉 魔法畫作修復完畢 🎉</h2>
+                <p id="feedback-text" class="text-md text-fuchsia-500 font-bold mb-6">太棒了！小公主成功解鎖了這幅專屬插畫！</p>
+                
+                <!-- 完整公主畫作展示 -->
+                <div id="unlocked-illustration" class="w-full aspect-[2/1] rounded-2xl mb-8 bg-cover bg-center shadow-lg border-4 border-white"></div>
+                
+                <div class="flex flex-wrap justify-center gap-3">
+                    <button onclick="replayLesson()" class="bg-white text-fuchsia-500 border-2 border-fuchsia-200 hover:bg-fuchsia-50 font-bold py-3 px-6 rounded-full shadow transition text-md">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> 再玩一次
+                    </button>
+                    <button id="btn-next-lesson" onclick="goToNextLesson()" class="bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:from-fuchsia-600 hover:to-pink-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transition text-md border-2 border-white">
+                        前往下一課 <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </button>
+                    <button onclick="backToMenu()" class="bg-gray-100 text-gray-500 hover:bg-gray-200 font-bold py-3 px-6 rounded-full shadow transition text-md">
+                        回目錄
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // === 1. 測驗題庫 (1~12 課) ===
+        const allLessons = {
+            1: { title: "第一課 我長大了", words: {"朵":"ㄉㄨㄛˇ","柔":"ㄖㄡˊ","游":"ㄧㄡˊ","噴":"ㄆㄣ","美":"ㄇㄟˇ","麗":"ㄌㄧˋ","柱":"ㄓㄨˋ","試":"ㄕˋ","世":"ㄕˋ","界":"ㄐㄧㄝˋ","鹿":"ㄌㄨˋ","畫":"ㄏㄨㄚˋ","數":"ㄕㄨˋ","習":"ㄒㄧˊ"} },
+            2: { title: "第二課 爬梯子", words: {"梯":"ㄊㄧ","貼":"ㄊㄧㄝ","紙":"ㄓˇ","條":"ㄊㄧㄠˊ","線":"ㄒㄧㄢˋ","像":"ㄒㄧㄤˋ","迫":"ㄆㄛˋ","及":"ㄐㄧˊ","待":"ㄉㄞˋ","沿":"ㄧㄢˊ","頂":"ㄉㄧㄥˇ","巨":"ㄐㄩˋ","祝":"ㄓㄨˋ","福":"ㄈㄨˊ","身":"ㄕㄣ"} },
+            3: { title: "第三課 勇氣樹", words: {"勇":"ㄩㄥˇ","教":"ㄐㄧㄠˋ","室":"ㄕˋ","棵":"ㄎㄜ","葉":"ㄧㄝˋ","克":"ㄎㄜˋ","服":"ㄈㄨˊ","害":"ㄏㄞˋ","怕":"ㄆㄚˋ","跌":"ㄉㄧㄝˊ","倒":"ㄉㄠˇ","士":"ㄕˋ","足":"ㄗㄨˊ","完":"ㄨㄢˊ","成":"ㄔㄥˊ"} },
+            4: { title: "第四課 餅乾", words: {"掃":"ㄙㄠˇ","除":"ㄔㄨˊ","整":"ㄓㄥˇ","理":"ㄌㄧˇ","附":"ㄈㄨˋ","近":"ㄐㄧㄣˋ","香":"ㄒㄧㄤ","味":"ㄨㄟˋ","餅":"ㄅㄧㄥˇ","乾":"ㄍㄢ","拿":"ㄋㄚˊ","造":"ㄗㄠˋ","型":"ㄒㄧㄥˊ","圓":"ㄩㄢˊ","盤":"ㄆㄢˊ"} },
+            5: { title: "第五課 小書蟲", words: {"蟲":"ㄔㄨㄥˊ","動":"ㄉㄨㄥˋ","物":"ㄨˋ","喜":"ㄒㄧˇ","歡":"ㄏㄨㄢ","最":"ㄗㄨㄟˋ","高":"ㄍㄠ","奇":"ㄑㄧˊ","妙":"ㄇㄧㄠˋ","趣":"ㄑㄩˋ","猜":"ㄘㄞ","科":"ㄎㄜ","希":"ㄒㄧ","望":"ㄨㄤˋ","找":"ㄓㄠˇ"} },
+            6: { title: "第六課 從自己開始", words: {"灘":"ㄊㄢ","撿":"ㄐㄧㄢˇ","垃":"ㄌㄜˋ","圾":"ㄙㄜˋ","汗":"ㄏㄢˋ","塑":"ㄙㄨˋ","膠":"ㄐㄧㄠ","安":"ㄢ","全":"ㄑㄩㄢˊ","更":"ㄍㄥˋ","淨":"ㄐㄧㄥˋ","隨":"ㄙㄨㄟˊ","留":"ㄌㄧㄡˊ","便":"ㄅㄧㄢˋ","帶":"ㄉㄞˋ"} },
+            7: { title: "第七課 守株待兔", words: {"守":"ㄕㄡˇ","株":"ㄓㄨ","兔":"ㄊㄨˋ","農":"ㄋㄨㄥˊ","夫":"ㄈㄨ","田":"ㄊㄧㄢˊ","裡":"ㄌㄧˇ","忽":"ㄏㄨ","然":"ㄖㄢˊ","撞":"ㄓㄨㄤˋ","昏":"ㄏㄨㄣ","運":"ㄩㄣˋ","算":"ㄙㄨㄢˋ","辛":"ㄒㄧㄣ","苦":"ㄎㄨˇ"} },
+            8: { title: "第八課 角和腳", words: {"渴":"ㄎㄜˇ","影":"ㄧㄥˇ","瘦":"ㄕㄡˋ","不":"ㄅㄨˋ","滿":"ㄇㄢˇ","意":"ㄧˋ","漂":"ㄆㄧㄠˋ","亮":"ㄌㄧㄤˋ","嘆":"ㄊㄢˋ","遇":"ㄩˋ","狼":"ㄌㄤˊ","追":"ㄓㄨㄟ","傳":"ㄔㄨㄢˊ","丟":"ㄉㄧㄡ","命":"ㄇㄧㄥˋ"} },
+            9: { title: "第九課 赤腳國王", words: {"赤":"ㄔˋ","國":"ㄍㄨㄛˊ","熱":"ㄖㄜˋ","燙":"ㄊㄤˋ","宮":"ㄍㄨㄥ","涼":"ㄌㄧㄤˊ","痛":"ㄊㄨㄥˋ","令":"ㄌㄧㄥˋ","鋪":"ㄆㄨ","軟":"ㄖㄨㄢˇ","踩":"ㄘㄞˇ","破":"ㄆㄛˋ","毯":"ㄊㄢˇ","步":"ㄅㄨˋ","哭":"ㄎㄨ"} },
+            10: { title: "第十課 蜘蛛結網", words: {"珠":"ㄓㄨ","結":"ㄐㄧㄝˊ","網":"ㄨㄤˇ","捕":"ㄅㄨˇ","努":"ㄋㄨˇ","功":"ㄍㄨㄥ","敗":"ㄅㄞˋ","灰":"ㄏㄨㄟ","堅":"ㄐㄧㄢ","終":"ㄓㄨㄥ","於":"ㄩˊ","絲":"ㄙ","織":"ㄓ","抓":"ㄓㄨㄚ"} },
+            11: { title: "第十一課 夏夜飛舞", words: {"螢":"ㄧㄥˊ","火":"ㄏㄨㄛˇ","燈":"ㄉㄥ","夏":"ㄒㄧㄚˋ","夜":"ㄧㄝˋ","閃":"ㄕㄢˇ","爍":"ㄕㄨㄛˋ","舞":"ㄨˇ","叢":"ㄘㄨㄥˊ","尋":"ㄒㄩㄣˊ","星":"ㄒㄧㄥ","空":"ㄎㄨㄥ","飛":"ㄈㄟ"} },
+            12: { title: "第十二課 魔法仙子", words: {"願":"ㄩㄢˋ","實":"ㄕˊ","現":"ㄒㄧㄢˋ","魔":"ㄇㄛˊ","法":"ㄈㄚˇ","仙":"ㄒㄧㄢ","幫":"ㄅㄤ","善":"ㄕㄢˋ","良":"ㄌㄧㄤˊ","快":"ㄎㄨㄞˋ","永":"ㄩㄥˇ","遠":"ㄩㄢˇ","珍":"ㄓㄣ","惜":"ㄒㄧˊ","寶":"ㄅㄠˇ"} }
+        };
+
+        // 公主魔法風專屬 AI 圖片提示詞 (Pollinations AI)
+        const princessPrompts = {
+            1: "cute anime princess walking to magic school castle, soft pastel colors, studio ghibli style, beautiful detailed",
+            2: "cute anime princess playing on a swing under autumn maple trees, falling leaves, warm sunset colors, ghibli style",
+            3: "cute anime princess standing in a bright warm sunflower garden, sunny day, glowing magical light, anime art",
+            4: "cute anime princess riding a beautiful white pegasus in pink fluffy clouds, dreamlike fantasy sky, detailed anime",
+            5: "cute anime princess singing with a magic glowing tree in the forest, magical creatures, sparkling dust, fantasy anime",
+            6: "cute anime princess looking up under a starry night and large silver crescent moon, magical glowing dress, beautiful anime",
+            7: "cute anime princess dancing with white swans in a crystal clear blue lake, elegant water reflections, studio ghibli",
+            8: "cute anime princess standing on a sparkling rainbow bridge in the sky, beautiful colorful magic, anime masterpiece",
+            9: "cute anime princess having a royal tea party with delicious cakes and sweets, elegant castle garden, pastel anime",
+            10: "cute anime princess reading a glowing magic spellbook in a grand library, floating magical dust, beautiful anime",
+            11: "cute anime princess dancing with cute glowing bunnies in a magical night forest, enchanted woods, anime style",
+            12: "cute anime princess watching colorful magic fireworks in the night sky, festive celebration, beautiful anime masterpiece",
+            'all': "beautiful royal anime princess queen with a magical glowing crown, ultimate magic castle background, masterpiece, studio ghibli"
+        };
+
+        const keyMap = {
+            '1':'ㄅ', 'q':'ㄆ', 'a':'ㄇ', 'z':'ㄈ', '2':'ㄉ', 'w':'ㄊ', 's':'ㄋ', 'x':'ㄌ',
+            'e':'ㄍ', 'd':'ㄎ', 'c':'ㄏ', 'r':'ㄐ', 'f':'ㄑ', 'v':'ㄒ',
+            '5':'ㄓ', 't':'ㄔ', 'g':'ㄕ', 'b':'ㄖ', 'y':'ㄗ', 'h':'ㄘ', 'n':'ㄙ',
+            'u':'ㄧ', 'j':'ㄨ', 'm':'ㄩ',
+            '8':'ㄚ', 'i':'ㄛ', 'k':'ㄜ', ',':'ㄝ', '9':'ㄞ', 'o':'ㄟ', 'l':'ㄠ', '.':'ㄡ',
+            '0':'ㄢ', 'p':'ㄣ', ';':'ㄤ', '/':'ㄥ', '-':'ㄦ',
+            '6':'ˊ', '3':'ˇ', '4':'ˋ', '7':'˙', ' ':'ˉ', 'Space':'ˉ', 'Enter':'ˉ'
+        };
+
+        let state = {
+            currentLessonId: null,
+            testWords: [], // 格式: [{word: '字', zhuyin: 'ㄗˋ'}]
+            currentWordIndex: 0,
+            expectedSequence: [],
+            typedSequence: [],
+            piecesPlaced: 0
+        };
+
+        // === 簡單音效引擎 ===
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function initAudio() { if (!audioCtx) audioCtx = new AudioContext(); }
+        
+        function playSound(type) {
+            initAudio();
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'wrong') {
+                oscillator.type = 'triangle';
+                oscillator.frequency.setValueAtTime(250, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'complete') {
+                [400, 500, 640, 800].forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gn = audioCtx.createGain();
+                    osc.connect(gn);
+                    gn.connect(audioCtx.destination);
+                    osc.frequency.value = freq;
+                    gn.gain.setValueAtTime(0.2, audioCtx.currentTime + i * 0.1);
+                    gn.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.1 + 0.4);
+                    osc.start(audioCtx.currentTime + i * 0.1);
+                    osc.stop(audioCtx.currentTime + i * 0.1 + 0.4);
+                });
+            }
+        }
+
+        // === 2. 初始化選單 ===
+        function initMenu() {
+            const menuContainer = document.querySelector('.grid');
+            menuContainer.innerHTML = '';
+            for (let i = 1; i <= 12; i++) {
+                const btn = document.createElement('button');
+                btn.className = "bg-white/80 hover:bg-white border-2 border-fuchsia-200 text-fuchsia-700 font-bold py-5 px-3 rounded-2xl shadow-sm hover:shadow-lg transition-all transform hover:-translate-y-1 text-lg flex flex-col items-center gap-2";
+                btn.innerHTML = `<span class="bg-fuchsia-100 text-fuchsia-500 rounded-full w-8 h-8 flex items-center justify-center text-sm mb-1">${i}</span> ${allLessons[i].title.replace(`第${['一','二','三','四','五','六','七','八','九','十','十一','十二'][i-1]}課 `,'')}`;
+                btn.onclick = () => loadLesson(i);
+                menuContainer.appendChild(btn);
+            }
+        }
+
+        // === 3. 載入課程與生成魔法拼圖 ===
+        function loadLesson(lessonId) {
+            initAudio();
+            state.currentLessonId = lessonId;
+            let allWordsList = [];
+
+            if (lessonId === 'all') {
+                // 全冊大挑戰：收集 1-12 課所有生字
+                for (let i = 1; i <= 12; i++) {
+                    Object.keys(allLessons[i].words).forEach(w => {
+                        allWordsList.push({ word: w, zhuyin: allLessons[i].words[w] });
+                    });
+                }
+                document.getElementById('lesson-title').innerHTML = '<i class="fa-solid fa-crown text-yellow-500"></i> 全冊總複習';
+            } else {
+                // 單課測驗
+                const lessonData = allLessons[lessonId];
+                Object.keys(lessonData.words).forEach(w => {
+                    allWordsList.push({ word: w, zhuyin: lessonData.words[w] });
+                });
+                document.getElementById('lesson-title').innerText = lessonData.title;
+            }
+            
+            // 隨機挑選 10 個生字
+            allWordsList.sort(() => Math.random() - 0.5);
+            state.testWords = allWordsList.slice(0, 10);
+            
+            state.currentWordIndex = 0;
+            state.piecesPlaced = 0;
+            
+            // UI 切換
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            updateProgress();
+
+            setupPuzzleGrid(lessonId);
+            renderCurrentWord();
+        }
+
+        // 載入專屬公主 AI 圖片做為拼圖背景
+        function setupPuzzleGrid(lessonId) {
+            const container = document.getElementById('puzzle-container');
+            container.innerHTML = '';
+            
+            // 呼叫 Pollinations AI 即時生成圖片
+            const promptStr = encodeURIComponent(princessPrompts[lessonId]);
+            const seed = Math.floor(Math.random() * 1000); // 每次進來圖片會微調，增添新鮮感
+            const bgUrl = `https://image.pollinations.ai/prompt/${promptStr}?width=600&height=300&nologo=true&seed=${seed}`;
+            
+            for (let i = 0; i < 10; i++) {
+                const piece = document.createElement('div');
+                piece.id = `piece-${i}`;
+                piece.className = 'puzzle-piece';
+                piece.style.backgroundImage = `url('${bgUrl}')`;
+                
+                // 5欄 2列 網格計算背景位置
+                const col = i % 5;
+                const row = Math.floor(i / 5);
+                piece.style.backgroundPosition = `${col * 25}% ${row * 100}%`;
+                
+                container.appendChild(piece);
+            }
+            // 同步設定 Modal 的完整畫作
+            document.getElementById('unlocked-illustration').style.backgroundImage = `url('${bgUrl}')`;
+        }
+
+        function updateProgress() {
+            document.getElementById('puzzle-progress-text').innerText = `${state.piecesPlaced} / 10`;
+        }
+
+        // === 4. 直式注音測驗邏輯 ===
+        function getExpectedSequence(zhuyinStr) {
+            let seq = zhuyinStr.split('');
+            const tones = ['ˊ', 'ˇ', 'ˋ', '˙'];
+            if (!tones.some(t => zhuyinStr.includes(t))) {
+                seq.push('ˉ'); // 補上一聲
+            }
+            return seq;
+        }
+
+        function renderCurrentWord() {
+            const currentObj = state.testWords[state.currentWordIndex];
+            
+            // 渲染左側國字
+            const wordEl = document.getElementById('target-word');
+            wordEl.innerText = currentObj.word;
+            wordEl.classList.remove('text-green-500', 'sparkle-effect'); 
+            
+            state.expectedSequence = getExpectedSequence(currentObj.zhuyin);
+            state.typedSequence = [];
+            
+            renderZhuyinSlots();
+        }
+
+        function renderZhuyinSlots() {
+            const container = document.getElementById('zhuyin-slots');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < state.expectedSequence.length; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'zhuyin-slot';
+                
+                if (i < state.typedSequence.length) {
+                    slot.innerText = state.typedSequence[i];
+                    slot.classList.add('filled');
+                } else if (i === state.typedSequence.length) {
+                    slot.classList.add('active'); // 目前要打的這格
+                }
+                
+                container.appendChild(slot);
+            }
+        }
+
+        function showHint() {
+            const slots = document.getElementById('zhuyin-slots').children;
+            for (let i = state.typedSequence.length; i < state.expectedSequence.length; i++) {
+                slots[i].innerText = state.expectedSequence[i];
+                slots[i].style.color = '#cbd5e1';
+            }
+        }
+
+        function handleInput(char) {
+            if (state.currentWordIndex >= 10) return;
+            
+            const expectedChar = state.expectedSequence[state.typedSequence.length];
+            
+            if (char === expectedChar) {
+                state.typedSequence.push(char);
+                playSound('correct');
+                renderZhuyinSlots();
+                
+                if (state.typedSequence.length === state.expectedSequence.length) {
+                    wordCompleted();
+                }
+            } else {
+                playSound('wrong');
+                const activeSlot = document.querySelector('.zhuyin-slot.active');
+                if(activeSlot) {
+                    activeSlot.classList.remove('error-shake');
+                    void activeSlot.offsetWidth;
+                    activeSlot.classList.add('error-shake');
+                }
+            }
+        }
+
+        function handleKeyClick(char) { handleInput(char); }
+
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('game-screen').classList.contains('hidden') || 
+                !document.getElementById('completion-modal').classList.contains('hidden')) {
+                return;
+            }
+            
+            let inputChar = e.key;
+            if (e.code === 'Space' || e.key === ' ') {
+                inputChar = 'ˉ';
+                e.preventDefault();
+            }
+            
+            if (keyMap[inputChar.toLowerCase()]) {
+                inputChar = keyMap[inputChar.toLowerCase()];
+            }
+            
+            const validZhuyin = "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙ˉ";
+            if (validZhuyin.includes(inputChar)) {
+                handleInput(inputChar);
+            }
+        });
+
+        // === 5. 過關與拼圖飛入動畫 ===
+        function wordCompleted() {
+            document.getElementById('target-word').classList.add('text-green-500', 'sparkle-effect');
+            
+            // 拼圖飛入
+            const piece = document.getElementById(`piece-${state.currentWordIndex}`);
+            piece.classList.add('piece-visible');
+            
+            state.piecesPlaced++;
+            updateProgress();
+
+            if (state.piecesPlaced === 10) {
+                setTimeout(checkLessonCompletion, 1000); // 等待最後一片拼圖動畫完成
+            } else {
+                state.currentWordIndex++;
+                setTimeout(renderCurrentWord, 800);
+            }
+        }
+
+        function checkLessonCompletion() {
+            playSound('complete');
+            document.getElementById('completion-modal').classList.remove('hidden');
+            
+            const btnNext = document.getElementById('btn-next-lesson');
+            if (state.currentLessonId === 'all') {
+                btnNext.classList.add('hidden');
+                document.getElementById('feedback-text').innerText = "太神啦！你完成了全冊大挑戰！你是最強魔法師！";
+            } else if (state.currentLessonId < 12) {
+                btnNext.classList.remove('hidden');
+                document.getElementById('feedback-text').innerText = "太棒了！小公主成功解鎖了這幅專屬畫作！";
+            } else {
+                btnNext.classList.add('hidden');
+                document.getElementById('feedback-text').innerText = "恭喜！12 幅皇家魔法畫作全數修復！";
+            }
+        }
+
+        // === 6. 導覽操作 ===
+        function backToMenu() {
+            document.getElementById('completion-modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+        }
+
+        function replayLesson() {
+            document.getElementById('completion-modal').classList.add('hidden');
+            loadLesson(state.currentLessonId);
+        }
+
+        function goToNextLesson() {
+            document.getElementById('completion-modal').classList.add('hidden');
+            if (state.currentLessonId !== 'all' && state.currentLessonId < 12) {
+                loadLesson(state.currentLessonId + 1);
+            }
+        }
+
+        initMenu();
+    </script>
+</body>
+</html>
